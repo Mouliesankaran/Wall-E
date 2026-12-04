@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WALL-E Control Deck</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="eye-badge" aria-hidden="true">
+        <span></span><span></span>
+      </div>
+      <div>
+        <h1>WALL-E</h1>
+        <p class="subtitle">Interactive Robot Control</p>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="status-pill" id="connPill">
+        <span class="dot" id="connDot"></span>
+        <span id="connText">Disconnected</span>
+      </div>
+
+      <div class="host-box">
+        <input type="text" id="hostInput" placeholder="192.168.4.1" aria-label="ESP32 Host or IP" />
+        <button id="connectBtn" class="btn btn-sm">Connect</button>
+      </div>
+
+      <button id="estopBtn" class="btn btn-estop" title="Emergency Stop (Space)">E-STOP</button>
+    </div>
+  </header>
+
+  <section class="telemetry-bar">
+    <div class="metric">
+      <span class="metric-label">Distance</span>
+      <span class="metric-value" id="distVal">-- cm</span>
+    </div>
+    <div class="metric">
+      <span class="metric-label">Obstacle</span>
+      <span class="metric-value" id="obsState">Clear</span>
+    </div>
+    <div class="metric">
+      <span class="metric-label">Mode</span>
+      <span class="metric-value" id="modeVal">Manual</span>
+    </div>
+    <div class="metric">
+      <span class="metric-label">Wheels (L / R)</span>
+      <span class="metric-value" id="wheelVal">0% / 0%</span>
+    </div>
+  </section>
+
+  <main class="grid">
+    <!-- 1. Motion Control -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Motion Control</h2>
+        <span class="badge">Differential Drive</span>
+      </div>
+
+      <div class="dpad">
+        <button class="dpad-btn empty" disabled></button>
+        <button class="dpad-btn" data-dir="forward" aria-label="Forward">▲<span>FWD</span></button>
+        <button class="dpad-btn empty" disabled></button>
+
+        <button class="dpad-btn" data-dir="left" aria-label="Turn Left">◀<span>LEFT</span></button>
+        <button class="dpad-btn stop-btn" id="stopBtn" aria-label="Stop">■<span>STOP</span></button>
+        <button class="dpad-btn" data-dir="right" aria-label="Turn Right">▶<span>RIGHT</span></button>
+
+        <button class="dpad-btn empty" disabled></button>
+        <button class="dpad-btn" data-dir="backward" aria-label="Backward">▼<span>REV</span></button>
+        <button class="dpad-btn empty" disabled></button>
+      </div>
+
+      <div class="control-row">
+        <label for="driveSpeed">Drive Speed: <strong id="driveSpeedVal">75%</strong></label>
+        <input type="range" id="driveSpeed" min="20" max="100" value="75" />
+      </div>
+
+      <details class="sub-panel">
+        <summary>Independent Wheel Control</summary>
+        <div class="control-row">
+          <label for="leftWheel">Left Wheel: <strong id="leftWheelVal">0%</strong></label>
+          <input type="range" id="leftWheel" min="-100" max="100" value="0" />
+        </div>
+        <div class="control-row">
+          <label for="rightWheel">Right Wheel: <strong id="rightWheelVal">0%</strong></label>
+          <input type="range" id="rightWheel" min="-100" max="100" value="0" />
+        </div>
+        <button id="zeroWheelsBtn" class="btn btn-secondary btn-full">Stop Both Wheels</button>
+      </details>
+    </section>
+
+    <!-- 2. Individual Servo Controls -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Body Servos</h2>
+        <span class="badge">180° Positional</span>
+      </div>
+
+      <div class="control-row">
+        <label for="headSlider">Head Angle: <strong id="headVal">90°</strong></label>
+        <input type="range" id="headSlider" min="0" max="180" value="90" data-servo="head" />
+      </div>
+
+      <div class="control-row">
+        <label for="leftHandSlider">Left Hand: <strong id="leftHandVal">90°</strong></label>
+        <input type="range" id="leftHandSlider" min="0" max="180" value="90" data-servo="left_hand" />
+      </div>
+
+      <div class="control-row">
+        <label for="rightHandSlider">Right Hand: <strong id="rightHandVal">90°</strong></label>
+        <input type="range" id="rightHandSlider" min="0" max="180" value="90" data-servo="right_hand" />
+      </div>
+
+      <button id="homeServosBtn" class="btn btn-secondary btn-full">Center All Servos</button>
+    </section>
+
+    <!-- 3. Obstacle Avoidance -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Obstacle Avoidance</h2>
+        <span class="badge">HC-SR04</span>
+      </div>
+
+      <div class="toggle-row">
+        <span>Autonomous Avoidance</span>
+        <label class="switch">
+          <input type="checkbox" id="avoidToggle" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="control-row">
+        <label for="obsThreshold">Detection Distance: <strong id="obsThresholdVal">20 cm</strong></label>
+        <input type="range" id="obsThreshold" min="10" max="100" value="20" />
+      </div>
+
+      <div class="distance-meter">
+        <div class="distance-fill" id="distBar"></div>
+      </div>
+      <p class="hint">Safety override always blocks forward motion when an obstacle is within the configured distance.</p>
+    </section>
+
+    <!-- 4. Servo Calibration -->
+    <section class="card">
+      <div class="card-header">
+        <h2>Servo Calibration</h2>
+        <span class="badge">NVS Persistent</span>
+      </div>
+
+      <div class="control-row">
+        <label for="calServoSelect">Select Servo</label>
+        <select id="calServoSelect">
+          <option value="head">Head (Servo 1)</option>
+          <option value="left_hand">Left Hand (Servo 2)</option>
+          <option value="right_hand">Right Hand (Servo 3)</option>
+        </select>
+      </div>
+
+      <div class="control-row">
+        <label for="calTestSlider">Live Test Position: <strong id="calTestVal">90°</strong></label>
+        <input type="range" id="calTestSlider" min="0" max="180" value="90" />
+      </div>
+
+      <div class="cal-limits">
+        <div class="cal-box">
+          <span>Min</span>
+          <strong id="calMinVal">0°</strong>
+          <button class="btn btn-sm" id="setMinBtn">Set Min</button>
+        </div>
+        <div class="cal-box">
+          <span>Home</span>
+          <strong id="calHomeVal">90°</strong>
+          <button class="btn btn-sm" id="setHomeBtn">Set Home</button>
+        </div>
+        <div class="cal-box">
+          <span>Max</span>
+          <strong id="calMaxVal">180°</strong>
+          <button class="btn btn-sm" id="setMaxBtn">Set Max</button>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button id="saveCalBtn" class="btn btn-primary">Save to ESP32</button>
+        <button id="resetCalBtn" class="btn btn-secondary">Reset</button>
+      </div>
+    </section>
+
+    <!-- 5. Emotions & Actions (Phase 2-4 Ready) -->
+    <section class="card card-wide">
+      <div class="card-header">
+        <h2>Emotions &amp; Expressions</h2>
+        <span class="badge">Phase 2–4 Ready</span>
+      </div>
+      <div class="emotion-grid">
+        <button class="btn btn-emotion" data-emotion="normal">Normal</button>
+        <button class="btn btn-emotion" data-emotion="happy">Happy</button>
+        <button class="btn btn-emotion" data-emotion="sad">Sad</button>
+        <button class="btn btn-emotion" data-emotion="excited">Excited</button>
+        <button class="btn btn-emotion" data-emotion="sleep">Sleep</button>
+        <button class="btn btn-emotion" data-emotion="hello">Hello</button>
+        <button class="btn btn-emotion" data-emotion="bye">Bye</button>
+        <button class="btn btn-emotion" data-emotion="thinking">Thinking</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="log-panel">
+    <div class="log-header">
+      <span>System Log</span>
+      <button id="clearLogBtn" class="btn btn-sm">Clear</button>
+    </div>
+    <div id="logOutput" class="log-output"></div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+# Python / CLI dependencies for building, flashing, and monitoring WALL-E (ESP32)
+# Firmware C++ libraries are managed in platformio.ini (lib_deps).
+
+platformio>=6.1.15
+esptool>=4.7.0
+pyserial>=3.5

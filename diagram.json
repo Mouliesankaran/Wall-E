@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "author": "Moulie sankaran 001",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 9.6, "left": -14.36, "attrs": {} },
+    { "type": "wokwi-servo", "id": "servo1", "top": -69.2, "left": 153.6, "attrs": {} },
+    { "type": "wokwi-servo", "id": "servo2", "top": 26.8, "left": 153.6, "attrs": {} },
+    { "type": "wokwi-servo", "id": "servo3", "top": 132.4, "left": 163.2, "attrs": {} },
+    {
+      "type": "wokwi-servo",
+      "id": "servo5",
+      "top": -70,
+      "left": -314,
+      "rotate": 180,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-servo",
+      "id": "servo6",
+      "top": 45.2,
+      "left": -314,
+      "rotate": 180,
+      "attrs": {}
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "oled1",
+      "top": 271.94,
+      "left": -18.97,
+      "attrs": { "i2cAddress": "0x3c" }
+    },
+    { "type": "wokwi-hc-sr04", "id": "ultrasonic1", "top": 222.3, "left": -292.1, "attrs": {} },
+    { "type": "wokwi-vcc", "id": "vcc1", "top": -95.24, "left": -144, "attrs": {} }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "servo5:V+", "servo6:V+", "red", [ "h22", "v114.3" ] ],
+    [ "servo1:V+", "servo2:V+", "red", [ "h-19.2", "v96" ] ],
+    [ "servo2:V+", "servo3:V+", "red", [ "h-19.2", "v105.7" ] ],
+    [ "servo5:GND", "servo6:GND", "black", [ "h31.6", "v114.4" ] ],
+    [ "servo3:GND", "servo2:GND", "black", [ "h-19.2", "v-105.6" ] ],
+    [ "servo2:GND", "servo1:GND", "black", [ "h-9.6", "v-96" ] ],
+    [ "servo5:GND", "servo1:GND", "black", [ "h262", "v-10.4" ] ],
+    [ "servo5:V+", "servo1:V+", "red", [ "h0" ] ],
+    [ "servo6:GND", "oled1:GND", "black", [ "h38.4", "v144", "h124.8" ] ],
+    [ "ultrasonic1:GND", "oled1:GND", "black", [ "v9.6", "h142.8", "v-67.2", "h57.6" ] ],
+    [ "esp:GND.3", "oled1:GND", "black", [ "h28.8", "v163.2", "h-96" ] ],
+    [ "esp:GND.3", "servo2:GND", "black", [ "h28.8", "v-19.2" ] ],
+    [ "oled1:VCC", "esp:3V3", "red", [ "v-38.4", "h-76.65", "v-201.6" ] ],
+    [ "ultrasonic1:VCC", "servo5:V+", "red", [ "v28.8", "h124.8", "v-355.2" ] ],
+    [ "vcc1:VCC", "servo5:V+", "red", [ "v0" ] ],
+    [ "vcc1:VCC", "esp:5V", "red", [ "v57.6", "h105.6", "v220.8" ] ],
+    [ "ultrasonic1:TRIG", "esp:32", "gold", [ "v57.6", "h200", "v-200" ] ],
+    [ "esp:34", "ultrasonic1:ECHO", "green", [ "h-40", "v160", "h-200" ] ],
+    [ "oled1:SDA", "esp:21", "violet", [ "v-38.4", "h9.67", "v-153.6" ] ],
+    [ "oled1:SCL", "esp:22", "white", [ "v-48", "h-38.1", "v-172.8" ] ],
+    [ "esp:13", "servo1:PWM", "green", [ "h-20", "v-140", "h180" ] ],
+    [ "esp:14", "servo2:PWM", "green", [ "h-20", "v-40", "h180" ] ],
+    [ "esp:27", "servo3:PWM", "green", [ "h-20", "v60", "h180" ] ],
+    [ "esp:26", "servo5:PWM", "green", [ "h-60", "v-160" ] ],
+    [ "esp:25", "servo6:PWM", "green", [ "h-60", "v-50" ] ]
+  ],
+  "dependencies": {}
+}

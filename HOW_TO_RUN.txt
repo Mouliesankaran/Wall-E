@@ -1,0 +1,46 @@
+WALL-E ROBOT - HOW TO RUN
+==========================
+
+OPTION 1: RUN IN WOKWI SIMULATION (VS CODE)
+-------------------------------------------
+1. First time only (if Wokwi asks for a license):
+   - Press F1 in VS Code
+   - Type: Wokwi: Request a new License
+   - Activate it in your browser.
+
+2. Build the firmware and web files (only needed if you changed code or data/):
+   Open VS Code Terminal and run:
+   .venv/bin/pio run -e wokwi -t buildfs
+   .venv/bin/pio run -e wokwi
+
+3. Start the simulation:
+   - Open "diagram.json" in VS Code.
+   - Click the green Play button at the top of the diagram.
+
+4. Open the Control Web Page:
+   - Wait 2-3 seconds until the Serial Monitor shows:
+     [WebServer] Open http://localhost:8180 in your browser.
+   - Open your browser and go to:
+     http://localhost:8180
+
+5. What to test in simulation:
+   - Motion Control: Hold Forward / Left / Right / Backward buttons or move wheel sliders (servo5 = Left Wheel, servo6 = Right Wheel).
+   - Body Servos: Move Head (servo1), Left Hand (servo2), Right Hand (servo3).
+   - Servo Calibration: Select a servo, test with slider, click Set Min / Set Home / Set Max, then Save to ESP32.
+   - Obstacle Avoidance: Click the HC-SR04 sensor in Wokwi, drag distance below 20 cm, and check forward stop + autonomous scan & turn.
+
+
+OPTION 2: RUN ON REAL ESP32 HARDWARE
+------------------------------------
+1. Connect your ESP32 via USB.
+
+2. Upload firmware and web files:
+   .venv/bin/pio run -e esp32dev --target upload
+   .venv/bin/pio run -e esp32dev --target uploadfs
+
+3. Connect & Control:
+   - On your phone or laptop, connect to Wi-Fi:
+     Network: WALL-E
+     Password: walle1234
+   - Open your browser and go to:
+     http://192.168.4.1

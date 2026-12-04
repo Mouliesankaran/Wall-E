@@ -1,0 +1,9 @@
+[wokwi]
+version = 1
+firmware = ".pio/build/wokwi/firmware.merged.bin"
+elf = ".pio/build/wokwi/firmware.elf"
+
+# Forward http://localhost:8180 on your PC to port 80 on simulated ESP32
+[[net.forward]]
+from = "localhost:8180"
+to = "target:80"

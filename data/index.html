@@ -33,6 +33,21 @@
     </div>
   </header>
 
+  <nav class="page-nav" aria-label="Control Pages">
+    <button class="nav-tab active" data-page="control">
+      <span class="nav-icon" aria-hidden="true">🕹️</span>
+      <span>Robot Control</span>
+    </button>
+    <button class="nav-tab" data-page="servos">
+      <span class="nav-icon" aria-hidden="true">⚙️</span>
+      <span>Servos &amp; Calibration</span>
+    </button>
+    <button class="nav-tab" data-page="eyes">
+      <span class="nav-icon" aria-hidden="true">👀</span>
+      <span>Eyes &amp; Expressions</span>
+    </button>
+  </nav>
+
   <section class="telemetry-bar">
     <div class="metric">
       <span class="metric-label">Distance</span>
@@ -52,158 +67,207 @@
     </div>
   </section>
 
-  <main class="grid">
-    <!-- 1. Motion Control -->
-    <section class="card">
-      <div class="card-header">
-        <h2>Motion Control</h2>
-        <span class="badge">Differential Drive</span>
-      </div>
+  <main class="pages-container">
+    <!-- PAGE 1: ROBOT CONTROL (Default Launch Page) -->
+    <section id="page-control" class="page active" aria-label="Robot Control">
+      <div class="grid">
+        <section class="card">
+          <div class="card-header">
+            <h2>Joystick Drive</h2>
+            <span class="badge">Differential Mix</span>
+          </div>
 
-      <div class="dpad">
-        <button class="dpad-btn empty" disabled></button>
-        <button class="dpad-btn" data-dir="forward" aria-label="Forward">▲<span>FWD</span></button>
-        <button class="dpad-btn empty" disabled></button>
+          <div class="joystick-wrap">
+            <div id="joystickPad" class="joystick-pad" role="application" aria-label="Virtual Drive Joystick">
+              <span class="joy-label joy-n">FWD</span>
+              <span class="joy-label joy-s">REV</span>
+              <span class="joy-label joy-w">L</span>
+              <span class="joy-label joy-e">R</span>
+              <div class="joystick-crosshair" aria-hidden="true"></div>
+              <div class="joystick-ring" aria-hidden="true"></div>
+              <div id="joystickKnob" class="joystick-knob" aria-hidden="true"></div>
+            </div>
 
-        <button class="dpad-btn" data-dir="left" aria-label="Turn Left">◀<span>LEFT</span></button>
-        <button class="dpad-btn stop-btn" id="stopBtn" aria-label="Stop">■<span>STOP</span></button>
-        <button class="dpad-btn" data-dir="right" aria-label="Turn Right">▶<span>RIGHT</span></button>
+            <div class="joystick-readout">
+              <span>Vector: <strong id="joyVectorVal">0%, 0%</strong></span>
+              <button id="stopBtn" class="btn btn-danger btn-sm">STOP WHEELS</button>
+            </div>
+          </div>
 
-        <button class="dpad-btn empty" disabled></button>
-        <button class="dpad-btn" data-dir="backward" aria-label="Backward">▼<span>REV</span></button>
-        <button class="dpad-btn empty" disabled></button>
-      </div>
+          <div class="control-row">
+            <label for="driveSpeed">Max Drive Speed: <strong id="driveSpeedVal">75%</strong></label>
+            <input type="range" id="driveSpeed" min="20" max="100" value="75" />
+          </div>
 
-      <div class="control-row">
-        <label for="driveSpeed">Drive Speed: <strong id="driveSpeedVal">75%</strong></label>
-        <input type="range" id="driveSpeed" min="20" max="100" value="75" />
-      </div>
+          <p class="hint">Drag joystick or use W/A/S/D / Arrow keys to drive. Spacebar triggers E-STOP.</p>
 
-      <details class="sub-panel">
-        <summary>Independent Wheel Control</summary>
-        <div class="control-row">
-          <label for="leftWheel">Left Wheel: <strong id="leftWheelVal">0%</strong></label>
-          <input type="range" id="leftWheel" min="-100" max="100" value="0" />
-        </div>
-        <div class="control-row">
-          <label for="rightWheel">Right Wheel: <strong id="rightWheelVal">0%</strong></label>
-          <input type="range" id="rightWheel" min="-100" max="100" value="0" />
-        </div>
-        <button id="zeroWheelsBtn" class="btn btn-secondary btn-full">Stop Both Wheels</button>
-      </details>
-    </section>
+          <details class="sub-panel">
+            <summary>Precision D-Pad &amp; Independent Wheels</summary>
+            <div class="dpad">
+              <button class="dpad-btn empty" disabled></button>
+              <button class="dpad-btn" data-dir="forward" aria-label="Forward">▲<span>FWD</span></button>
+              <button class="dpad-btn empty" disabled></button>
 
-    <!-- 2. Individual Servo Controls -->
-    <section class="card">
-      <div class="card-header">
-        <h2>Body Servos</h2>
-        <span class="badge">180° Positional</span>
-      </div>
+              <button class="dpad-btn" data-dir="left" aria-label="Turn Left">◀<span>LEFT</span></button>
+              <button class="dpad-btn stop-btn" id="dpadStopBtn" aria-label="Stop">■<span>STOP</span></button>
+              <button class="dpad-btn" data-dir="right" aria-label="Turn Right">▶<span>RIGHT</span></button>
 
-      <div class="control-row">
-        <label for="headSlider">Head Angle: <strong id="headVal">90°</strong></label>
-        <input type="range" id="headSlider" min="0" max="180" value="90" data-servo="head" />
-      </div>
+              <button class="dpad-btn empty" disabled></button>
+              <button class="dpad-btn" data-dir="backward" aria-label="Backward">▼<span>REV</span></button>
+              <button class="dpad-btn empty" disabled></button>
+            </div>
 
-      <div class="control-row">
-        <label for="leftHandSlider">Left Hand: <strong id="leftHandVal">90°</strong></label>
-        <input type="range" id="leftHandSlider" min="0" max="180" value="90" data-servo="left_hand" />
-      </div>
+            <div class="control-row">
+              <label for="leftWheel">Left Wheel: <strong id="leftWheelVal">0%</strong></label>
+              <input type="range" id="leftWheel" min="-100" max="100" value="0" />
+            </div>
+            <div class="control-row">
+              <label for="rightWheel">Right Wheel: <strong id="rightWheelVal">0%</strong></label>
+              <input type="range" id="rightWheel" min="-100" max="100" value="0" />
+            </div>
+            <button id="zeroWheelsBtn" class="btn btn-secondary btn-full">Stop Both Wheels</button>
+          </details>
+        </section>
 
-      <div class="control-row">
-        <label for="rightHandSlider">Right Hand: <strong id="rightHandVal">90°</strong></label>
-        <input type="range" id="rightHandSlider" min="0" max="180" value="90" data-servo="right_hand" />
-      </div>
+        <section class="card">
+          <div class="card-header">
+            <h2>Obstacle Avoidance</h2>
+            <span class="badge">HC-SR04</span>
+          </div>
 
-      <button id="homeServosBtn" class="btn btn-secondary btn-full">Center All Servos</button>
-    </section>
+          <div class="toggle-row">
+            <span>Autonomous Avoidance</span>
+            <label class="switch">
+              <input type="checkbox" id="avoidToggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
 
-    <!-- 3. Obstacle Avoidance -->
-    <section class="card">
-      <div class="card-header">
-        <h2>Obstacle Avoidance</h2>
-        <span class="badge">HC-SR04</span>
-      </div>
+          <div class="control-row">
+            <label for="obsThreshold">Detection Distance: <strong id="obsThresholdVal">20 cm</strong></label>
+            <input type="range" id="obsThreshold" min="10" max="100" value="20" />
+          </div>
 
-      <div class="toggle-row">
-        <span>Autonomous Avoidance</span>
-        <label class="switch">
-          <input type="checkbox" id="avoidToggle" />
-          <span class="slider"></span>
-        </label>
-      </div>
-
-      <div class="control-row">
-        <label for="obsThreshold">Detection Distance: <strong id="obsThresholdVal">20 cm</strong></label>
-        <input type="range" id="obsThreshold" min="10" max="100" value="20" />
-      </div>
-
-      <div class="distance-meter">
-        <div class="distance-fill" id="distBar"></div>
-      </div>
-      <p class="hint">Safety override always blocks forward motion when an obstacle is within the configured distance.</p>
-    </section>
-
-    <!-- 4. Servo Calibration -->
-    <section class="card">
-      <div class="card-header">
-        <h2>Servo Calibration</h2>
-        <span class="badge">NVS Persistent</span>
-      </div>
-
-      <div class="control-row">
-        <label for="calServoSelect">Select Servo</label>
-        <select id="calServoSelect">
-          <option value="head">Head (Servo 1)</option>
-          <option value="left_hand">Left Hand (Servo 2)</option>
-          <option value="right_hand">Right Hand (Servo 3)</option>
-        </select>
-      </div>
-
-      <div class="control-row">
-        <label for="calTestSlider">Live Test Position: <strong id="calTestVal">90°</strong></label>
-        <input type="range" id="calTestSlider" min="0" max="180" value="90" />
-      </div>
-
-      <div class="cal-limits">
-        <div class="cal-box">
-          <span>Min</span>
-          <strong id="calMinVal">0°</strong>
-          <button class="btn btn-sm" id="setMinBtn">Set Min</button>
-        </div>
-        <div class="cal-box">
-          <span>Home</span>
-          <strong id="calHomeVal">90°</strong>
-          <button class="btn btn-sm" id="setHomeBtn">Set Home</button>
-        </div>
-        <div class="cal-box">
-          <span>Max</span>
-          <strong id="calMaxVal">180°</strong>
-          <button class="btn btn-sm" id="setMaxBtn">Set Max</button>
-        </div>
-      </div>
-
-      <div class="btn-group">
-        <button id="saveCalBtn" class="btn btn-primary">Save to ESP32</button>
-        <button id="resetCalBtn" class="btn btn-secondary">Reset</button>
+          <div class="distance-meter">
+            <div class="distance-fill" id="distBar"></div>
+          </div>
+          <p class="hint">Safety override always blocks forward motion when an obstacle is within the configured distance.</p>
+        </section>
       </div>
     </section>
 
-    <!-- 5. Emotions & Actions (Phase 2-4 Ready) -->
-    <section class="card card-wide">
-      <div class="card-header">
-        <h2>Emotions &amp; Expressions</h2>
-        <span class="badge">Phase 2–4 Ready</span>
+    <!-- PAGE 2: SERVO CALIBRATION & CONTROL -->
+    <section id="page-servos" class="page" aria-label="Servo Calibration and Control" hidden>
+      <div class="grid">
+        <section class="card">
+          <div class="card-header">
+            <h2>Body Servos Control</h2>
+            <span class="badge">180° Positional</span>
+          </div>
+
+          <div class="control-row">
+            <label for="headSlider">Head Angle: <strong id="headVal">90°</strong></label>
+            <input type="range" id="headSlider" min="0" max="180" value="90" data-servo="head" />
+          </div>
+
+          <div class="control-row">
+            <label for="leftHandSlider">Left Hand: <strong id="leftHandVal">90°</strong></label>
+            <input type="range" id="leftHandSlider" min="0" max="180" value="90" data-servo="left_hand" />
+          </div>
+
+          <div class="control-row">
+            <label for="rightHandSlider">Right Hand: <strong id="rightHandVal">90°</strong></label>
+            <input type="range" id="rightHandSlider" min="0" max="180" value="90" data-servo="right_hand" />
+          </div>
+
+          <button id="homeServosBtn" class="btn btn-secondary btn-full">Center All Servos</button>
+          <p class="hint">All body servo commands are automatically clamped within your calibrated Min/Max limits on the ESP32.</p>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>Servo Calibration</h2>
+            <span class="badge">NVS Persistent</span>
+          </div>
+
+          <div class="control-row">
+            <label for="calServoSelect">Select Servo</label>
+            <select id="calServoSelect">
+              <option value="head">Head (Servo 1)</option>
+              <option value="left_hand">Left Hand (Servo 2)</option>
+              <option value="right_hand">Right Hand (Servo 3)</option>
+            </select>
+          </div>
+
+          <div class="control-row">
+            <label for="calTestSlider">Live Test Position: <strong id="calTestVal">90°</strong></label>
+            <input type="range" id="calTestSlider" min="0" max="180" value="90" />
+          </div>
+
+          <div class="cal-limits">
+            <div class="cal-box">
+              <span>Min</span>
+              <strong id="calMinVal">0°</strong>
+              <button class="btn btn-sm" id="setMinBtn">Set Min</button>
+            </div>
+            <div class="cal-box">
+              <span>Home</span>
+              <strong id="calHomeVal">90°</strong>
+              <button class="btn btn-sm" id="setHomeBtn">Set Home</button>
+            </div>
+            <div class="cal-box">
+              <span>Max</span>
+              <strong id="calMaxVal">180°</strong>
+              <button class="btn btn-sm" id="setMaxBtn">Set Max</button>
+            </div>
+          </div>
+
+          <div class="btn-group">
+            <button id="saveCalBtn" class="btn btn-primary">Save to ESP32</button>
+            <button id="resetCalBtn" class="btn btn-secondary">Reset</button>
+          </div>
+          <p class="hint">Move the Live Test slider to find safe endpoints, set Min/Home/Max, then click Save to ESP32.</p>
+        </section>
       </div>
-      <div class="emotion-grid">
-        <button class="btn btn-emotion" data-emotion="normal">Normal</button>
-        <button class="btn btn-emotion" data-emotion="happy">Happy</button>
-        <button class="btn btn-emotion" data-emotion="sad">Sad</button>
-        <button class="btn btn-emotion" data-emotion="excited">Excited</button>
-        <button class="btn btn-emotion" data-emotion="sleep">Sleep</button>
-        <button class="btn btn-emotion" data-emotion="hello">Hello</button>
-        <button class="btn btn-emotion" data-emotion="bye">Bye</button>
-        <button class="btn btn-emotion" data-emotion="thinking">Thinking</button>
+    </section>
+
+    <!-- PAGE 3: EYES & EXPRESSIONS -->
+    <section id="page-eyes" class="page" aria-label="Eyes and Expressions" hidden>
+      <div class="grid">
+        <section class="card card-wide">
+          <div class="card-header">
+            <h2>Eyes &amp; Expressions</h2>
+            <span class="badge">SSD1306 OLED</span>
+          </div>
+
+          <div class="oled-preview-wrap">
+            <div class="oled-bezel">
+              <div id="oledScreen" class="oled-screen expr-normal" aria-live="polite">
+                <div class="oled-eye oled-eye-left">
+                  <div class="oled-pupil"></div>
+                </div>
+                <div class="oled-eye oled-eye-right">
+                  <div class="oled-pupil"></div>
+                </div>
+                <div class="oled-overlay" aria-hidden="true"></div>
+              </div>
+              <div class="oled-caption">
+                Active Expression: <strong id="activeEmotionLabel">Normal</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="emotion-grid">
+            <button class="btn btn-emotion active" data-emotion="normal">Normal</button>
+            <button class="btn btn-emotion" data-emotion="happy">Happy</button>
+            <button class="btn btn-emotion" data-emotion="sad">Sad</button>
+            <button class="btn btn-emotion" data-emotion="excited">Excited</button>
+            <button class="btn btn-emotion" data-emotion="sleep">Sleep</button>
+            <button class="btn btn-emotion" data-emotion="hello">Hello</button>
+            <button class="btn btn-emotion" data-emotion="bye">Bye</button>
+            <button class="btn btn-emotion" data-emotion="thinking">Thinking</button>
+          </div>
+        </section>
       </div>
     </section>
   </main>

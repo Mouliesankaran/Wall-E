@@ -3,12 +3,18 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const VALID_PAGES = ["control", "servos", "eyes"];
+  const VALID_EMOTIONS = ["normal", "happy", "sad", "excited", "sleep", "hello", "bye", "thinking"];
+
   const state = {
     ws: null,
     connected: false,
     reconnectTimer: null,
     heartbeatTimer: null,
     driveSpeed: 75,
+    currentPage: "control",
+    emotion: "normal",
+    calInitialized: false,
     cal: {
       head: { min: 0, max: 180, home: 90 },
       left_hand: { min: 0, max: 180, home: 90 },
@@ -25,6 +31,42 @@
     out.scrollTop = out.scrollHeight;
   }
 
+  // --- Page Navigation (keeps single persistent WebSocket alive) ---
+  function showPage(pageName, updateHash = true) {
+    const target = VALID_PAGES.includes(pageName) ? pageName : "control";
+    if (state.currentPage === "control" && target !== "control" && activeKey) {
+      activeKey = null;
+      stopDrive();
+    }
+    state.currentPage = target;
+
+    document.querySelectorAll(".page").forEach((el) => {
+      const match = el.id === `page-${target}`;
+      el.hidden = !match;
+      el.classList.toggle("active", match);
+    });
+
+    document.querySelectorAll(".nav-tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.page === target);
+    });
+
+    if (updateHash && window.location.hash !== `#${target}`) {
+      history.replaceState(null, "", `#${target}`);
+    }
+  }
+
+  document.querySelectorAll(".nav-tab").forEach((btn) => {
+    btn.addEventListener("click", () => showPage(btn.dataset.page));
+  });
+
+  window.addEventListener("hashchange", () => {
+    const hashPage = window.location.hash.replace("#", "");
+    if (VALID_PAGES.includes(hashPage)) {
+      showPage(hashPage, false);
+    }
+  });
+
+  // --- Connection & Telemetry ---
   function getDefaultHost() {
     if (window.location.protocol === "file:" || !window.location.host) {
       return "192.168.4.1";
@@ -115,11 +157,42 @@
     };
   }
 
+  function syncEmotionUI(emotionName) {
+    const expr = VALID_EMOTIONS.includes(emotionName) ? emotionName : "normal";
+    state.emotion = expr;
+
+    document.querySelectorAll(".btn-emotion").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.emotion === expr);
+    });
+
+    const screen = $("oledScreen");
+    if (screen) {
+      screen.className = `oled-screen expr-${expr}`;
+    }
+    const label = $("activeEmotionLabel");
+    if (label) {
+      label.textContent = expr.charAt(0).toUpperCase() + expr.slice(1);
+    }
+  }
+
+  function syncBodyServoSlidersToHome() {
+    const map = [
+      ["headSlider", "headVal", "head"],
+      ["leftHandSlider", "leftHandVal", "left_hand"],
+      ["rightHandSlider", "rightHandVal", "right_hand"],
+    ];
+    map.forEach(([sliderId, labelId, key]) => {
+      const home = state.cal[key].home;
+      $(sliderId).value = home;
+      $(labelId).textContent = `${home}°`;
+    });
+  }
+
   function handleTelemetry(data) {
     if (typeof data.distance === "number") {
       const d = data.distance;
       $("distVal").textContent = d > 0 ? `${d.toFixed(1)} cm` : "-- cm";
-      const pct = Math.min(100, Math.max(0, (d / 100) * 100));
+      const pct = d > 0 ? Math.min(100, Math.max(0, (d / 100) * 100)) : 0;
       const bar = $("distBar");
       bar.style.width = `${pct}%`;
       const thresh = Number($("obsThreshold").value);
@@ -143,15 +216,32 @@
       $("wheelVal").textContent = `${data.leftWheel}% / ${data.rightWheel}%`;
     }
 
+    if (typeof data.emotion === "string" && data.emotion !== state.emotion) {
+      syncEmotionUI(data.emotion);
+    }
+
     if (data.cal) {
       Object.keys(data.cal).forEach((k) => {
         if (state.cal[k]) state.cal[k] = data.cal[k];
       });
-      refreshCalUI();
+      refreshCalUI(!state.calInitialized);
+      if (!state.calInitialized) {
+        syncBodyServoSlidersToHome();
+        state.calInitialized = true;
+      }
     }
   }
 
-  // --- Drive Controls ---
+  // --- Wheel Output & Joystick Control ---
+  function updateWheelUI(left, right) {
+    $("leftWheel").value = left;
+    $("rightWheel").value = right;
+    $("leftWheelVal").textContent = `${left}%`;
+    $("rightWheelVal").textContent = `${right}%`;
+    $("wheelVal").textContent = `${left}% / ${right}%`;
+    $("joyVectorVal").textContent = `${left}%, ${right}%`;
+  }
+
   function driveDirection(dir) {
     const s = state.driveSpeed;
     let l = 0;
@@ -161,23 +251,113 @@
     else if (dir === "left") { l = -s; r = s; }
     else if (dir === "right") { l = s; r = -s; }
 
-    $("leftWheel").value = l;
-    $("rightWheel").value = r;
-    $("leftWheelVal").textContent = `${l}%`;
-    $("rightWheelVal").textContent = `${r}%`;
-    $("wheelVal").textContent = `${l}% / ${r}%`;
+    updateWheelUI(l, r);
     sendCmd({ cmd: "drive", left: l, right: r });
   }
 
   function stopDrive() {
-    $("leftWheel").value = 0;
-    $("rightWheel").value = 0;
-    $("leftWheelVal").textContent = "0%";
-    $("rightWheelVal").textContent = "0%";
-    $("wheelVal").textContent = "0% / 0%";
+    resetJoystickVisual();
+    updateWheelUI(0, 0);
     sendCmd({ cmd: "stop" });
   }
 
+  const joyState = {
+    active: false,
+    pointerId: null,
+    lastSentMs: 0,
+    lastL: 0,
+    lastR: 0,
+  };
+
+  function resetJoystickVisual() {
+    const pad = $("joystickPad");
+    const knob = $("joystickKnob");
+    pad.classList.remove("dragging");
+    knob.style.transform = "translate(0px, 0px)";
+    joyState.active = false;
+    joyState.pointerId = null;
+    joyState.lastL = 0;
+    joyState.lastR = 0;
+  }
+
+  function handleJoystickMove(clientX, clientY) {
+    const pad = $("joystickPad");
+    const knob = $("joystickKnob");
+    const rect = pad.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = Math.max(20, rect.width / 2 - knob.offsetWidth / 2 - 6);
+
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      const scale = maxR / dist;
+      dx *= scale;
+      dy *= scale;
+    }
+
+    knob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+
+    const nx = dx / maxR;
+    const ny = -dy / maxR;
+
+    let left = 0;
+    let right = 0;
+    if (Math.hypot(nx, ny) >= 0.08) {
+      const rawL = ny + nx;
+      const rawR = ny - nx;
+      const mag = Math.max(1, Math.abs(rawL), Math.abs(rawR));
+      left = Math.round((rawL / mag) * state.driveSpeed);
+      right = Math.round((rawR / mag) * state.driveSpeed);
+    }
+
+    updateWheelUI(left, right);
+
+    const now = performance.now();
+    const changed = left !== joyState.lastL || right !== joyState.lastR;
+    const crossingZero = (left === 0 && right === 0) !== (joyState.lastL === 0 && joyState.lastR === 0);
+    if (changed && (crossingZero || now - joyState.lastSentMs >= 60)) {
+      joyState.lastL = left;
+      joyState.lastR = right;
+      joyState.lastSentMs = now;
+      if (left === 0 && right === 0) {
+        sendCmd({ cmd: "stop" });
+      } else {
+        sendCmd({ cmd: "drive", left, right });
+      }
+    }
+  }
+
+  const joystickPad = $("joystickPad");
+  joystickPad.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    joyState.active = true;
+    joyState.pointerId = e.pointerId;
+    joystickPad.classList.add("dragging");
+    joystickPad.setPointerCapture(e.pointerId);
+    handleJoystickMove(e.clientX, e.clientY);
+  });
+
+  joystickPad.addEventListener("pointermove", (e) => {
+    if (!joyState.active || e.pointerId !== joyState.pointerId) return;
+    e.preventDefault();
+    handleJoystickMove(e.clientX, e.clientY);
+  });
+
+  const endJoystick = (e) => {
+    if (!joyState.active || e.pointerId !== joyState.pointerId) return;
+    e.preventDefault();
+    if (joystickPad.hasPointerCapture(e.pointerId)) {
+      joystickPad.releasePointerCapture(e.pointerId);
+    }
+    stopDrive();
+  };
+
+  joystickPad.addEventListener("pointerup", endJoystick);
+  joystickPad.addEventListener("pointercancel", endJoystick);
+
+  // Optional Precision D-Pad
   document.querySelectorAll(".dpad-btn[data-dir]").forEach((btn) => {
     const dir = btn.dataset.dir;
     const start = (e) => {
@@ -202,6 +382,8 @@
   });
 
   $("stopBtn").addEventListener("click", stopDrive);
+  $("dpadStopBtn").addEventListener("click", stopDrive);
+  $("zeroWheelsBtn").addEventListener("click", stopDrive);
   $("estopBtn").addEventListener("click", () => {
     stopDrive();
     sendCmd({ cmd: "estop" });
@@ -216,15 +398,12 @@
   function sendIndependentWheels() {
     const l = Number($("leftWheel").value);
     const r = Number($("rightWheel").value);
-    $("leftWheelVal").textContent = `${l}%`;
-    $("rightWheelVal").textContent = `${r}%`;
-    $("wheelVal").textContent = `${l}% / ${r}%`;
+    updateWheelUI(l, r);
     sendCmd({ cmd: "drive", left: l, right: r });
   }
 
   $("leftWheel").addEventListener("input", sendIndependentWheels);
   $("rightWheel").addEventListener("input", sendIndependentWheels);
-  $("zeroWheelsBtn").addEventListener("click", stopDrive);
 
   // --- Body Servos ---
   [
@@ -245,12 +424,7 @@
       const home = state.cal[t].home;
       sendCmd({ cmd: "servo", target: t, angle: home });
     });
-    $("headSlider").value = state.cal.head.home;
-    $("headVal").textContent = `${state.cal.head.home}°`;
-    $("leftHandSlider").value = state.cal.left_hand.home;
-    $("leftHandVal").textContent = `${state.cal.left_hand.home}°`;
-    $("rightHandSlider").value = state.cal.right_hand.home;
-    $("rightHandVal").textContent = `${state.cal.right_hand.home}°`;
+    syncBodyServoSlidersToHome();
   });
 
   // --- Obstacle Avoidance ---
@@ -272,17 +446,19 @@
     return $("calServoSelect").value;
   }
 
-  function refreshCalUI() {
+  function refreshCalUI(resetTestSlider = false) {
     const key = currentCalServo();
     const c = state.cal[key];
     $("calMinVal").textContent = `${c.min}°`;
     $("calHomeVal").textContent = `${c.home}°`;
     $("calMaxVal").textContent = `${c.max}°`;
-    $("calTestSlider").value = c.home;
-    $("calTestVal").textContent = `${c.home}°`;
+    if (resetTestSlider) {
+      $("calTestSlider").value = c.home;
+      $("calTestVal").textContent = `${c.home}°`;
+    }
   }
 
-  $("calServoSelect").addEventListener("change", refreshCalUI);
+  $("calServoSelect").addEventListener("change", () => refreshCalUI(true));
 
   $("calTestSlider").addEventListener("input", (e) => {
     const angle = Number(e.target.value);
@@ -298,7 +474,7 @@
       return;
     }
     state.cal[key].min = val;
-    refreshCalUI();
+    refreshCalUI(false);
     sendCmd({ cmd: "cal_set", target: key, ...state.cal[key] });
   });
 
@@ -310,7 +486,7 @@
       return;
     }
     state.cal[key].max = val;
-    refreshCalUI();
+    refreshCalUI(false);
     sendCmd({ cmd: "cal_set", target: key, ...state.cal[key] });
   });
 
@@ -322,7 +498,7 @@
       return;
     }
     state.cal[key].home = val;
-    refreshCalUI();
+    refreshCalUI(false);
     sendCmd({ cmd: "cal_set", target: key, ...state.cal[key] });
   });
 
@@ -334,40 +510,78 @@
   $("resetCalBtn").addEventListener("click", () => {
     const key = currentCalServo();
     state.cal[key] = { min: 0, max: 180, home: 90 };
-    refreshCalUI();
+    refreshCalUI(true);
     sendCmd({ cmd: "cal_set", target: key, ...state.cal[key] });
+    sendCmd({ cmd: "cal_test", target: key, angle: 90 });
   });
 
   // --- Emotions ---
   document.querySelectorAll(".btn-emotion").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".btn-emotion").forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      sendCmd({ cmd: "emotion", state: btn.dataset.emotion });
+      const expr = btn.dataset.emotion;
+      syncEmotionUI(expr);
+      sendCmd({ cmd: "emotion", state: expr });
     });
   });
 
   // --- Keyboard Support (Desktop) ---
-  const keyMap = { w: "forward", ArrowUp: "forward", s: "backward", ArrowDown: "backward", a: "left", ArrowLeft: "left", d: "right", ArrowRight: "right" };
+  const keyMap = {
+    w: "forward",
+    arrowup: "forward",
+    s: "backward",
+    arrowdown: "backward",
+    a: "left",
+    arrowleft: "left",
+    d: "right",
+    arrowright: "right",
+  };
   let activeKey = null;
 
+  function isTextInputFocused() {
+    const el = document.activeElement;
+    if (!el) return false;
+    if (el.tagName === "TEXTAREA" || el.tagName === "SELECT") return true;
+    return el.tagName === "INPUT" && el.type !== "range" && el.type !== "checkbox";
+  }
+
   window.addEventListener("keydown", (e) => {
-    if (document.activeElement.tagName === "INPUT") return;
+    if (isTextInputFocused()) return;
+
     if (e.code === "Space") {
       e.preventDefault();
+      activeKey = null;
       stopDrive();
       sendCmd({ cmd: "estop" });
+      log("EMERGENCY STOP triggered (Space).");
       return;
     }
-    const dir = keyMap[e.key];
-    if (dir && activeKey !== e.key) {
-      activeKey = e.key;
-      driveDirection(dir);
+
+    if (state.currentPage !== "control") return;
+    if (document.activeElement && document.activeElement.tagName === "INPUT" && document.activeElement.type === "range" && e.key.startsWith("Arrow")) {
+      return;
+    }
+
+    const normKey = e.key.toLowerCase();
+    const dir = keyMap[normKey];
+    if (dir) {
+      if (e.key.startsWith("Arrow")) e.preventDefault();
+      if (activeKey !== normKey) {
+        activeKey = normKey;
+        driveDirection(dir);
+      }
     }
   });
 
   window.addEventListener("keyup", (e) => {
-    if (keyMap[e.key] && activeKey === e.key) {
+    const normKey = e.key.toLowerCase();
+    if (keyMap[normKey] && activeKey === normKey) {
+      activeKey = null;
+      stopDrive();
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    if (joyState.active || activeKey) {
       activeKey = null;
       stopDrive();
     }
@@ -377,7 +591,11 @@
   $("connectBtn").addEventListener("click", connectWS);
   $("clearLogBtn").addEventListener("click", () => { $("logOutput").innerHTML = ""; });
   $("hostInput").value = getDefaultHost();
-  refreshCalUI();
+
+  const initialPage = window.location.hash.replace("#", "");
+  showPage(VALID_PAGES.includes(initialPage) ? initialPage : "control", false);
+  refreshCalUI(true);
+  syncEmotionUI("normal");
   log("WALL-E Control Deck ready.");
   if (window.location.protocol !== "file:") {
     connectWS();
